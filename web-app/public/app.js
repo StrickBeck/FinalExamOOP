@@ -7,6 +7,7 @@ const saveButton = document.getElementById('save-button');
 const cancelButton = document.getElementById('cancel-button');
 const message = document.getElementById('message');
 const postList = document.getElementById('posts');
+const postTemplate = document.getElementById('post-template');
 
 let editedPost = null; // the post being edited, or null when creating a new one
 
@@ -43,36 +44,19 @@ function showPosts(posts) {
   postList.replaceChildren(...posts.map(createPostCard));
 }
 
+// Copies the card from index.html and fills it with the post.
 // textContent shows user text as plain text, so HTML inside a post cannot run.
-function createElement(tag, className, text) {
-  const element = document.createElement(tag);
-  element.className = className;
-  element.textContent = text;
-  return element;
-}
-
-function createButton(text, className, onClick) {
-  const button = createElement('button', className, text);
-  button.type = 'button';
-  button.addEventListener('click', onClick);
-  return button;
-}
-
 function createPostCard(post) {
-  const actions = createElement('div', 'post-actions', '');
-  actions.append(
-    createButton(`Like (${post.likes})`, 'secondary', () => run(() => likePost(post))),
-    createButton('Edit', 'secondary', () => startEditing(post)),
-    createButton('Delete', 'danger', () => run(() => deletePost(post))),
-  );
+  const card = postTemplate.content.cloneNode(true);
+  card.querySelector('.post-author').textContent = post.author;
+  card.querySelector('.post-date').textContent = new Date(post.created_at).toLocaleString('en-GB');
+  card.querySelector('.post-content').textContent = post.content;
 
-  const card = document.createElement('article');
-  card.append(
-    createElement('strong', 'post-author', post.author),
-    createElement('span', 'post-date', new Date(post.created_at).toLocaleString('en-GB')),
-    createElement('p', 'post-content', post.content),
-    actions,
-  );
+  const likeButton = card.querySelector('.like-button');
+  likeButton.textContent = `Like (${post.likes})`;
+  likeButton.onclick = () => run(() => likePost(post));
+  card.querySelector('.edit-button').onclick = () => startEditing(post);
+  card.querySelector('.delete-button').onclick = () => run(() => deletePost(post));
   return card;
 }
 

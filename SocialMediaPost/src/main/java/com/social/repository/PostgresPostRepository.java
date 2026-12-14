@@ -16,17 +16,6 @@ import java.util.UUID;
 
 /** Stores posts in the PostgreSQL table "posts". */
 public class PostgresPostRepository implements PostRepository {
-    private static final String INSERT =
-            "INSERT INTO posts (id, author, content, likes, created_at) VALUES (?, ?, ?, ?, ?)";
-    private static final String SELECT_BY_ID =
-            "SELECT id, author, content, likes, created_at FROM posts WHERE id = ?";
-    private static final String SELECT_ALL =
-            "SELECT id, author, content, likes, created_at FROM posts ORDER BY created_at DESC";
-    private static final String UPDATE =
-            "UPDATE posts SET author = ?, content = ?, likes = ? WHERE id = ?";
-    private static final String DELETE =
-            "DELETE FROM posts WHERE id = ?";
-
     private final DataSource dataSource;
 
     public PostgresPostRepository(DataSource dataSource) {
@@ -35,37 +24,49 @@ public class PostgresPostRepository implements PostRepository {
 
     @Override
     public void save(Post post) {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(INSERT)) {
-            statement.setObject(1, post.getId());
-            statement.setString(2, post.getAuthor());
-            statement.setString(3, post.getContent());
-            statement.setInt(4, post.getLikes());
-            statement.setObject(5, post.getCreatedAt().atOffset(ZoneOffset.UTC));
-            statement.executeUpdate();
-        } catch (SQLException e) {
-            throw new RepositoryException("Could not save the post", e);
-        }
+        execute("INSERT INTO posts (id, author, content, likes, created_at) VALUES (?, ?, ?, ?, ?)",
+                post.getId(), post.getAuthor(), post.getContent(), post.getLikes(),
+                post.getCreatedAt().atOffset(ZoneOffset.UTC));
     }
 
     @Override
     public Optional<Post> findById(UUID id) {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(SELECT_BY_ID)) {
-            statement.setObject(1, id);
-            try (ResultSet row = statement.executeQuery()) {
-                return row.next() ? Optional.of(toPost(row)) : Optional.empty();
-            }
-        } catch (SQLException e) {
-            throw new RepositoryException("Could not read the post", e);
-        }
+        return query("SELECT * FROM posts WHERE id = ?", id).stream().findFirst();
     }
 
     @Override
     public List<Post> findAll() {
+        return query("SELECT * FROM posts ORDER BY created_at DESC");
+    }
+
+    @Override
+    public boolean update(Post post) {
+        return execute("UPDATE posts SET author = ?, content = ?, likes = ? WHERE id = ?",
+                post.getAuthor(), post.getContent(), post.getLikes(), post.getId()) > 0;
+    }
+
+    @Override
+    public boolean deleteById(UUID id) {
+        return execute("DELETE FROM posts WHERE id = ?", id) > 0;
+    }
+
+    /** Runs INSERT, UPDATE or DELETE and returns the number of changed rows. */
+    private int execute(String sql, Object... values) {
         try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(SELECT_ALL);
-             ResultSet row = statement.executeQuery()) {
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            setValues(statement, values);
+            return statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RepositoryException("Could not save the changes", e);
+        }
+    }
+
+    /** Runs SELECT and returns the posts it found. */
+    private List<Post> query(String sql, Object... values) {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            setValues(statement, values);
+            ResultSet row = statement.executeQuery();
             List<Post> posts = new ArrayList<>();
             while (row.next()) {
                 posts.add(toPost(row));
@@ -76,28 +77,10 @@ public class PostgresPostRepository implements PostRepository {
         }
     }
 
-    @Override
-    public boolean update(Post post) {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(UPDATE)) {
-            statement.setString(1, post.getAuthor());
-            statement.setString(2, post.getContent());
-            statement.setInt(3, post.getLikes());
-            statement.setObject(4, post.getId());
-            return statement.executeUpdate() > 0;
-        } catch (SQLException e) {
-            throw new RepositoryException("Could not update the post", e);
-        }
-    }
-
-    @Override
-    public boolean deleteById(UUID id) {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(DELETE)) {
-            statement.setObject(1, id);
-            return statement.executeUpdate() > 0;
-        } catch (SQLException e) {
-            throw new RepositoryException("Could not delete the post", e);
+    /** Puts the values in place of the question marks in the SQL text. */
+    private void setValues(PreparedStatement statement, Object... values) throws SQLException {
+        for (int i = 0; i < values.length; i++) {
+            statement.setObject(i + 1, values[i]);
         }
     }
 

@@ -4,9 +4,6 @@ const express = require('express');
 const { Pool } = require('pg');
 
 const PORT = 3000;
-const MAX_AUTHOR_LENGTH = 100;
-const MAX_LIKES = 2147483647; // the largest PostgreSQL INTEGER
-const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const pool = new Pool({
   host: 'localhost',
@@ -21,23 +18,15 @@ const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Every route with :id first checks that the id is a valid UUID.
-app.param('id', (req, res, next, id) => {
-  if (!UUID_PATTERN.test(id)) {
-    return res.status(400).json({ error: 'Invalid id' });
-  }
-  next();
-});
-
 // Returns an error message, or null if the post is valid.
 function validatePost({ author, content, likes }) {
-  if (typeof author !== 'string' || !author.trim() || author.length > MAX_AUTHOR_LENGTH) {
+  if (typeof author !== 'string' || !author.trim() || author.length > 100) {
     return 'Author must contain 1 to 100 characters';
   }
   if (typeof content !== 'string' || !content.trim()) {
     return 'Content must not be empty';
   }
-  if (!Number.isInteger(likes) || likes < 0 || likes > MAX_LIKES) {
+  if (!Number.isInteger(likes) || likes < 0) {
     return 'Likes must be a whole number, 0 or more';
   }
   return null;
@@ -100,8 +89,9 @@ app.delete('/items/:id', async (req, res) => {
 
 // Express sends every error from the routes here.
 app.use((err, req, res, next) => {
-  if (err.type === 'entity.parse.failed') {
-    return res.status(400).json({ error: 'Invalid JSON' });
+  // PostgreSQL error codes that start with 22 mean wrong data, such as an invalid id.
+  if (err.status === 400 || err.code?.startsWith('22')) {
+    return res.status(400).json({ error: 'Invalid data' });
   }
   console.error(err);
   res.status(500).json({ error: 'Server error' });

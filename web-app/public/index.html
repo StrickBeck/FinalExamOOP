@@ -26,6 +26,20 @@
     <section id="posts" aria-label="Posts"></section>
   </main>
 
+  <!-- app.js makes a copy of this card for every post -->
+  <template id="post-template">
+    <article>
+      <strong class="post-author"></strong>
+      <span class="post-date"></span>
+      <p class="post-content"></p>
+      <div class="post-actions">
+        <button type="button" class="like-button secondary"></button>
+        <button type="button" class="edit-button secondary">Edit</button>
+        <button type="button" class="delete-button danger">Delete</button>
+      </div>
+    </article>
+  </template>
+
   <script src="app.js"></script>
 </body>
 </html>
