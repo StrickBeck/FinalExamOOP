@@ -1,0 +1,14 @@
+{
+  "name": "social-media-posts",
+  "version": "1.0.0",
+  "description": "REST API and web page for posts in a social media app",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  }
+}
